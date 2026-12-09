@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from sigmaseal.copied_literals import copied_literal_findings
 from sigmaseal.corpus import LOG_SCHEMAS, log_source_events
 from sigmaseal.guardrails import compute_approval_hash, inspect_sigma_rule_safety
 from sigmaseal.sigma_metadata import metadata_problems
@@ -45,6 +46,12 @@ def evaluate_policy_gate(
         # Same dev reference events the agent's guardrail used, so a rule marked
         # ready_to_submit is not re-judged on a different event distribution.
         reference_events=log_source_events(brief.log_source, split="dev"),
+    )
+    # Metamorphic: rename incidental identifiers in dev attack events; the rule must still fire.
+    guardrail_findings.extend(
+        copied_literal_findings(
+            proposal.sigma_yaml, brief, log_source_events(brief.log_source, split="dev")
+        )
     )
     critical_guardrails = [f for f in guardrail_findings if f.severity == "critical"]
     if critical_guardrails:

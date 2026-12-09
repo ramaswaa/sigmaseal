@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 from openai import OpenAI
 
+from sigmaseal.copied_literals import copied_literal_findings
 from sigmaseal.corpus import (
     EXISTING_RULES,
     LOG_SCHEMAS,
@@ -239,6 +240,8 @@ def _execute_tool(
         guardrail_issues = inspect_sigma_rule_safety(
             sigma_yaml, mitre, schema, log_source_events(brief.log_source, split="dev")
         )
+        # Visible events only, so the finding never names a value from the hidden check slice.
+        guardrail_issues.extend(copied_literal_findings(sigma_yaml, brief, events))
 
         # Provide sanitized diagnostics on missed attacks or false positives so the engineer can iterate.
         event_lookup = {e.event_id: e for e in events}
