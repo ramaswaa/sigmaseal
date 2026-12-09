@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from sigmaseal.env import redact_secrets
+from sigmaseal.rule_lint import dead_branch_findings, event_name_findings
 from sigmaseal.schemas import GuardrailFinding, LogSchema, TelemetryEvent
 from sigmaseal.sigma_engine import (
     block_is_vacuous,
@@ -288,6 +289,9 @@ def inspect_sigma_rule_safety(
                             ),
                         )
                     )
+
+    findings.extend(event_name_findings(blocks, schema.source if schema else None))
+    findings.extend(dead_branch_findings(blocks, polarity, reference_events or []))
 
     if schema is not None:
         try:

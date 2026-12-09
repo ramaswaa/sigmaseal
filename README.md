@@ -39,6 +39,7 @@ Untrusted Threat Brief + Logs
 ## Known Limitations
 - **Approval signing is symmetric (HMAC), and approvers are not authenticated.** The gate signs each bundle's rule, metrics and metadata with HMAC-SHA256 under a local key (`$SIGMASEAL_GATE_KEY`, or a 0600 file at `~/.config/sigmaseal/gate.key`, created on first use). `approve` refuses edited, unsigned or already-approved bundles, and signs the approver and timestamp. `verify` checks the whole chain before deploy. This stops anyone *without the key* from editing a rule or metrics and recomputing the hash. But the gate and approvers share one key, so whoever holds it can mint both. `--approver` is also just a name typed by the key holder. Production needs asymmetric signatures (KMS / Sigstore), with separate gate and approver keys tied to real identities (signed commits + CODEOWNERS).
 - **Sigma metadata is normalized, not judged.** Models wrote `logsource:` inconsistently (SCN-03 alone had 10 variants, SCN-04 used `linux`, `endpoint` or `generic`) and none of the 102 gate-passing rules in the stored runs carried `attack.tXXXX` tags. Replay ignores both, but SIEM pipelines route on them. The harness now rewrites them to SigmaHQ conventions before the gate (`sigma_metadata.py`), and the gate verifies them. Re-gating all 400 stored rules changed no verdicts.
+- **eventName catalog is partial.** The gate blocks IAM permission-only actions used as `eventName` (`PassRole` is checked when another API passes a role, never logged as its own event). Other names are checked against a small bundled list for the scenarios' services; unknown ones are only a warning. OR branches that match no dev event are also only a warning, because the reference rules keep deliberate breadth the corpus never exercises (e.g. `UpdateTrail`).
 - **Injection detection is heuristic.** Patterns will miss novel phrasing; that is why the gate checks rule behavior independently.
 - **Small synthetic corpus.** 38 events per scenario (22 dev + 16 held-out); a pilot should replay real historical telemetry.
 - **Sigma subset.** The replay engine implements a subset of Sigma; rules are not yet cross-checked with pySigma backends.
@@ -100,7 +101,11 @@ Run after the best-not-last change, on held-out v5, which no rule had been grade
 | + 1 compile-fix retry | 10/75 |
 | Closed-loop agent | **40/75** |
 
-The agent's lead over every baseline is statistically clear for this model (Fisher exact p < 0.001 against each). Six agent runs in SCN-05 failed because the OpenAI account ran out of credits mid-run; they count as failures, so 40/75 slightly understates the agent (40/69 excluding them). Per scenario, agent passes: SCN-01 12/15, SCN-02 8/15, SCN-03 15/15, SCN-04 1/15, SCN-05 4/15 (of 9 that ran). SCN-04 (shell command lines) remains the weak spot. gpt-4.1 was not rerun at 15 runs; its 5-run result above (agent 17/25 vs context 14/25) remains inconclusive.
+The agent's lead over every baseline is statistically clear for this model (Fisher exact p < 0.001 against each). Six agent runs in SCN-05 failed because the OpenAI account ran out of credits mid-run; they count as failures, so 40/75 slightly understates the agent (40/69 excluding them). Per scenario, agent passes: SCN-01 12/15, SCN-02 8/15, SCN-03 15/15, SCN-04 1/15, SCN-05 4/15 (of 9 that ran). SCN-04 (shell command lines) remains the weak spot.
+
+**Re-gated with the eventName lint (2026-12-09, [#2](https://github.com/ramaswaa/sigmaseal/issues/2)):** 2 of the 40 agent passes (both SCN-01) had an OR branch keyed on `eventName: PassRole`, which CloudTrail never logs. They are now blocked: agent **38/75** (SCN-01 10/15), still p < 0.001 against each baseline. No other verdict changed in any stored run.
+
+gpt-4.1 was not rerun at 15 runs; its 5-run result above (agent 17/25 vs context 14/25) remains inconclusive.
 
 ## Quickstart
 
